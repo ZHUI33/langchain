@@ -312,6 +312,15 @@ def _prepare_function_call(
         elif parameter.kind == parameter.VAR_KEYWORD:
             extra_kwargs = call_kwargs.pop(parameter.name, None)
             if extra_kwargs:
+                conflicting_keys = call_kwargs.keys() & extra_kwargs.keys()
+                if conflicting_keys:
+                    rendered_keys = ", ".join(sorted(conflicting_keys))
+                    msg = (
+                        f"Variadic keyword argument '{parameter.name}' contains "
+                        "keys that conflict with validated or injected parameters: "
+                        f"{rendered_keys}."
+                    )
+                    raise ValueError(msg)
                 call_kwargs.update(extra_kwargs)
 
     return tuple(positional_args), call_kwargs

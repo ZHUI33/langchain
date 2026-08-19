@@ -858,6 +858,70 @@ def test_structured_tool_var_keyword_args() -> None:
     assert join.invoke({"prefix": "n", "values": {"a": 1, "b": 2}}) == "n:a=1,b=2"
 
 
+def test_structured_tool_var_keyword_collision() -> None:
+    """Variadic keywords cannot overwrite a validated parameter."""
+
+    @tool
+    def transfer(amount: Annotated[int, Field(gt=0)], **options: int) -> int:
+        """Transfer a positive amount."""
+        return amount
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "Variadic keyword argument 'options' contains keys that conflict with "
+            "validated or injected parameters: amount"
+        ),
+    ):
+        transfer.invoke({"amount": 1, "options": {"amount": -1}})
+
+
+def test_structured_tool_var_keyword_injected_collision() -> None:
+    """Variadic keywords cannot overwrite an injected parameter."""
+
+    class InputSchema(BaseModel):
+        query: str
+        options: dict[str, str]
+
+    @tool(args_schema=InputSchema)
+    def search(
+        query: str,
+        context: Annotated[str, InjectedToolArg],
+        **options: str,
+    ) -> str:
+        """Search with trusted context."""
+        return f"{query}:{context}:{options}"
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "Variadic keyword argument 'options' contains keys that conflict with "
+            "validated or injected parameters: context"
+        ),
+    ):
+        search.invoke(
+            {
+                "query": "query",
+                "context": "trusted",
+                "options": {"context": "untrusted"},
+            }
+        )
+
+
+async def test_async_structured_tool_var_keyword_args() -> None:
+    """Async structured tools safely expand variadic keyword parameters."""
+
+    @tool
+    async def join(prefix: str, **values: int) -> str:
+        """Join a prefix and named integer values."""
+        rendered = ",".join(f"{key}={value}" for key, value in values.items())
+        return f"{prefix}:{rendered}"
+
+    assert (
+        await join.ainvoke({"prefix": "n", "values": {"a": 1, "b": 2}}) == "n:a=1,b=2"
+    )
+
+
 async def test_async_structured_tool_var_positional_args() -> None:
     """Async structured tools expand validated variadic parameters."""
 
